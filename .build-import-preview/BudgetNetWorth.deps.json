@@ -1,0 +1,23 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "BudgetNetWorth/1.0.0": {
+        "runtime": {
+          "BudgetNetWorth.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "BudgetNetWorth/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/App_Data/finance-data.json
+**/node_modules/
+.dotnet/
+.appdata/
+.npm-cache/
+.build-check/
+.build-vue-sfc/
