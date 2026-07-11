@@ -608,8 +608,8 @@ public sealed class FinanceStore
 
         foreach (var income in data.IncomeRecords)
         {
-            AddLegacyDeduction(data, income, income.FederalTax, "Federal tax", ExpenseCategories.Misc);
-            AddLegacyDeduction(data, income, income.FicaTax, "FICA tax", ExpenseCategories.Misc);
+            AddLegacyDeduction(data, income, income.FederalTax, "Federal tax", ExpenseCategories.Taxes);
+            AddLegacyDeduction(data, income, income.FicaTax, "FICA tax", ExpenseCategories.Taxes);
             AddLegacyDeduction(data, income, income.HealthInsurance, "Health insurance", ExpenseCategories.HealthInsurance);
             AddLegacyDeduction(data, income, income.DentalInsurance, "Dental insurance", ExpenseCategories.DentalInsurance);
             AddLegacyDeduction(data, income, income.VisionInsurance, "Vision insurance", ExpenseCategories.VisionInsurance);

@@ -45,6 +45,7 @@ export const useFinanceWorkspace = () => {
     const savingsInvestmentRecords = ref([]);
     const expenseCategories = ref(commonCategories);
     const activeTab = ref('overview');
+    const activeOverviewRange = ref('ytd');
     const query = ref('');
     const status = ref('');
     const uploading = ref(false);
@@ -96,6 +97,14 @@ export const useFinanceWorkspace = () => {
         description: '',
         amount: 0
     });
+    const overviewRangeOptions = [
+        { value: '1m', label: '1M' },
+        { value: '3m', label: '3M' },
+        { value: '6m', label: '6M' },
+        { value: 'ytd', label: 'YTD' },
+        { value: '1y', label: '1Y' },
+        { value: 'all', label: 'All' }
+    ];
 
     const refresh = async () => {
         const [
@@ -799,13 +808,105 @@ export const useFinanceWorkspace = () => {
             .slice(0, 6);
     });
 
-    const monthlyMax = computed(() => {
-        const values = overview.value.monthlyCashFlow.flatMap(point => [point.income, point.spending]);
-        return Math.max(...values, 1);
+    const overviewRangeStart = computed(() => {
+        const now = new Date();
+        const currentMonth = new Date(now.getFullYear(), now.getMonth(), 1, 12);
+
+        if (activeOverviewRange.value === 'all') {
+            return earliestOverviewDate.value;
+        }
+
+        if (activeOverviewRange.value === 'ytd') {
+            return new Date(now.getFullYear(), 0, 1, 12);
+        }
+
+        const months = {
+            '1m': 1,
+            '3m': 3,
+            '6m': 6,
+            '1y': 12
+        }[activeOverviewRange.value] ?? 6;
+        return new Date(currentMonth.getFullYear(), currentMonth.getMonth() - months + 1, 1, 12);
     });
 
-    const categoryMax = computed(() => {
-        const values = overview.value.spendingByCategory.map(category => category.amount);
+    const overviewRangeStartIso = computed(() =>
+        overviewRangeStart.value ? dateToIso(overviewRangeStart.value) : '');
+
+    const overviewRangeLabel = computed(() =>
+        overviewRangeOptions.find(option => option.value === activeOverviewRange.value)?.label ?? 'YTD');
+
+    const earliestOverviewDate = computed(() => {
+        const dates = [
+            ...transactions.value.map(transaction => transaction.date),
+            ...incomeRecords.value.map(record => record.date),
+            ...payrollDeductionRecords.value.map(record => record.date),
+            ...overview.value.netWorthHistory.map(point => point.date),
+            ...overview.value.accountTrajectories.flatMap(series => series.points.map(point => point.date))
+        ].filter(Boolean).sort();
+
+        return dates.length ? parseDate(dates[0]) : new Date(new Date().getFullYear(), 0, 1, 12);
+    });
+
+    const rangedMonthlyCashFlow = computed(() => {
+        const start = overviewRangeStart.value;
+        const end = new Date();
+        const firstMonth = new Date(start.getFullYear(), start.getMonth(), 1, 12);
+        const lastMonth = new Date(end.getFullYear(), end.getMonth(), 1, 12);
+        const points = [];
+
+        for (let month = firstMonth; month <= lastMonth; month = new Date(month.getFullYear(), month.getMonth() + 1, 1, 12)) {
+            const monthIso = dateToIso(month);
+            const nextMonth = new Date(month.getFullYear(), month.getMonth() + 1, 1, 12);
+            const nextMonthIso = dateToIso(nextMonth);
+            const monthTransactions = transactions.value.filter(transaction =>
+                transaction.date >= monthIso && transaction.date < nextMonthIso);
+            const monthPayrollDeductions = payrollDeductionRecords.value.filter(record =>
+                record.date >= monthIso && record.date < nextMonthIso);
+            const income = incomeRecords.value
+                .filter(record => record.date >= monthIso && record.date < nextMonthIso)
+                .reduce((total, record) => total + Number(record.grossIncome), 0);
+            const spending = spendingTotal(monthTransactions, monthPayrollDeductions);
+
+            points.push({
+                month: month.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+                income,
+                spending,
+                net: income - spending
+            });
+        }
+
+        return points;
+    });
+
+    const rangedSpendingByCategory = computed(() => {
+        const startIso = overviewRangeStartIso.value;
+        const totals = new Map();
+        const addAmount = (category, amount) => {
+            if (!category || isTaxes(category)) {
+                return;
+            }
+
+            totals.set(category, (totals.get(category) ?? 0) + amount);
+        };
+
+        transactions.value
+            .filter(transaction => transaction.date >= startIso
+                && !isCashFlowNeutral(transaction)
+                && Number(transaction.amount) < 0)
+            .forEach(transaction => addAmount(transaction.category, Math.abs(Number(transaction.amount))));
+
+        payrollDeductionRecords.value
+            .filter(record => record.date >= startIso && Number(record.amount) > 0)
+            .forEach(record => addAmount(record.category, Number(record.amount)));
+
+        return [...totals.entries()]
+            .map(([category, amount]) => ({ category, amount }))
+            .sort((left, right) => right.amount - left.amount)
+            .slice(0, 8);
+    });
+
+    const monthlyMax = computed(() => {
+        const values = rangedMonthlyCashFlow.value.flatMap(point => [point.income, point.spending]);
         return Math.max(...values, 1);
     });
 
@@ -837,10 +938,21 @@ export const useFinanceWorkspace = () => {
 
     const growthClass = computed(() => overview.value.netWorthGrowth >= 0 ? 'good' : 'bad');
 
+    const rangedNetWorthHistory = computed(() =>
+        includePreviousPoint(overview.value.netWorthHistory, overviewRangeStartIso.value));
+
+    const rangedAccountTrajectories = computed(() =>
+        overview.value.accountTrajectories
+            .map(series => ({
+                ...series,
+                points: includePreviousPoint(series.points, overviewRangeStartIso.value)
+            }))
+            .filter(series => series.points.length));
+
     const chartBounds = computed(() => {
         const values = [
-            ...overview.value.netWorthHistory.map(point => Number(point.netWorth)),
-            ...overview.value.accountTrajectories.flatMap(series => series.points.map(point => Number(point.signedBalance)))
+            ...rangedNetWorthHistory.value.map(point => Number(point.netWorth)),
+            ...rangedAccountTrajectories.value.flatMap(series => series.points.map(point => Number(point.signedBalance)))
         ];
 
         if (!values.length) {
@@ -854,19 +966,27 @@ export const useFinanceWorkspace = () => {
 
     const chartDates = computed(() => {
         return [
-            ...overview.value.netWorthHistory.map(point => point.date),
-            ...overview.value.accountTrajectories.flatMap(series => series.points.map(point => point.date))
+            ...rangedNetWorthHistory.value.map(point => point.date),
+            ...rangedAccountTrajectories.value.flatMap(series => series.points.map(point => point.date))
         ]
             .filter((value, index, source) => source.indexOf(value) === index)
             .sort();
     });
 
+    const chartArea = {
+        left: 58,
+        right: 616,
+        top: 32,
+        bottom: 224
+    };
+
     const scalePoint = (date, value) => {
         const dates = chartDates.value;
         const dateIndex = Math.max(dates.indexOf(date), 0);
-        const x = dates.length <= 1 ? 320 : 24 + (dateIndex / (dates.length - 1)) * 592;
+        const width = chartArea.right - chartArea.left;
+        const x = dates.length <= 1 ? chartArea.left + width / 2 : chartArea.left + (dateIndex / (dates.length - 1)) * width;
         const { min, max } = chartBounds.value;
-        const y = 224 - ((Number(value) - min) / (max - min)) * 188;
+        const y = chartArea.bottom - ((Number(value) - min) / (max - min)) * (chartArea.bottom - chartArea.top);
         return { x, y };
     };
 
@@ -878,14 +998,14 @@ export const useFinanceWorkspace = () => {
                 name: 'Total net worth',
                 color: chartColors[0],
                 width: 5,
-                path: pathFor(overview.value.netWorthHistory.map(point => ({
+                path: pathFor(rangedNetWorthHistory.value.map(point => ({
                     date: point.date,
                     value: point.netWorth
                 })))
             });
         }
 
-        overview.value.accountTrajectories.forEach((accountSeries, index) => {
+        rangedAccountTrajectories.value.forEach((accountSeries, index) => {
             series.push({
                 name: accountSeries.name,
                 color: chartColors[(index + 1) % chartColors.length],
@@ -914,15 +1034,51 @@ export const useFinanceWorkspace = () => {
                 }));
     });
 
+    const chartDateLabels = computed(() => {
+        const dates = chartDates.value;
+        if (!dates.length) {
+            return [];
+        }
+
+        const maxLabels = Math.min(4, dates.length);
+        return [...new Set(Array.from({ length: maxLabels }, (_, index) =>
+            dates.length === 1 ? 0 : Math.round((index / (maxLabels - 1)) * (dates.length - 1))))]
+            .map(index => {
+                const scaled = scalePoint(dates[index], chartBounds.value.min);
+                return {
+                    key: `date-${dates[index]}`,
+                    x: scaled.x,
+                    label: axisDateLabel(dates[index])
+                };
+            });
+    });
+
+    const chartValueLabels = computed(() => {
+        const { min, max } = chartBounds.value;
+        const mid = min + (max - min) / 2;
+        return [
+            { key: 'max', value: max, y: chartArea.top },
+            { key: 'mid', value: mid, y: chartArea.top + (chartArea.bottom - chartArea.top) / 2 },
+            { key: 'min', value: min, y: chartArea.bottom }
+        ].map(item => ({
+            ...item,
+            label: compactMoney(item.value)
+        }));
+    });
+
+    const categorySpendingTotal = computed(() =>
+        rangedSpendingByCategory.value
+            .reduce((total, category) => total + Number(category.amount), 0));
+
     const pointsFromPathSource = (seriesName) => {
         if (seriesName === 'Total net worth') {
-            return overview.value.netWorthHistory.map(point => ({
+            return rangedNetWorthHistory.value.map(point => ({
                 date: point.date,
                 value: point.netWorth
             }));
         }
 
-        const accountSeries = overview.value.accountTrajectories.find(series => series.name === seriesName);
+        const accountSeries = rangedAccountTrajectories.value.find(series => series.name === seriesName);
         return accountSeries?.points.map(point => ({
             date: point.date,
             value: point.signedBalance
@@ -947,7 +1103,72 @@ export const useFinanceWorkspace = () => {
         return `${Math.max((Number(value) / denominator) * 100, value > 0 ? 5 : 0)}%`;
     };
 
-    const categoryWidth = (value) => `${Math.max((Number(value) / categoryMax.value) * 100, 4)}%`;
+    const dateToIso = (date) => date.toISOString().slice(0, 10);
+
+    const parseDate = (value) => new Date(`${value}T12:00:00`);
+
+    const axisDateLabel = (value) => parseDate(value).toLocaleDateString('en-US', {
+        month: 'short',
+        year: chartDates.value.some(date => parseDate(date).getFullYear() !== new Date().getFullYear()) ? '2-digit' : undefined
+    });
+
+    const compactMoney = (value) => {
+        const absolute = Math.abs(Number(value));
+        if (absolute >= 1000000) {
+            return `$${(Number(value) / 1000000).toFixed(1)}M`;
+        }
+
+        if (absolute >= 1000) {
+            return `$${Math.round(Number(value) / 1000)}K`;
+        }
+
+        return money(value);
+    };
+
+    const includePreviousPoint = (points, startIso) => {
+        if (!startIso || activeOverviewRange.value === 'all') {
+            return [...points];
+        }
+
+        const sorted = [...points].sort((left, right) => String(left.date).localeCompare(String(right.date)));
+        const previous = [...sorted].reverse().find(point => point.date < startIso);
+        const visible = sorted.filter(point => point.date >= startIso);
+        return previous && visible.length ? [previous, ...visible] : visible;
+    };
+
+    const isCashFlowNeutral = (transaction) => {
+        if (transaction.isCashFlowNeutral
+            || transaction.transactionKind === 'Card payment'
+            || transaction.transactionKind === 'Transfer') {
+            return true;
+        }
+
+        const text = `${transaction.description} ${transaction.category}`.toLowerCase();
+        return Number(transaction.amount) > 0
+            && [
+                'payment made',
+                'thank you',
+                'mobile payment',
+                'online payment',
+                'internet payment',
+                'automatic payment',
+                'autopay',
+                'auto pay',
+                'cardmember payment',
+                'payment received',
+                'ach payment'
+            ].some(value => text.includes(value));
+    };
+
+    const isTaxes = (category) => String(category).toLowerCase() === 'taxes';
+
+    const spendingTotal = (transactionItems, payrollItems) =>
+        transactionItems
+            .filter(transaction => !isCashFlowNeutral(transaction) && Number(transaction.amount) < 0)
+            .reduce((total, transaction) => total + Math.abs(Number(transaction.amount)), 0)
+        + payrollItems
+            .filter(record => Number(record.amount) > 0)
+            .reduce((total, record) => total + Number(record.amount), 0);
 
     const amountClass = (transaction) => {
         if (transaction.isCashFlowNeutral
@@ -982,6 +1203,9 @@ export const useFinanceWorkspace = () => {
         savingsInvestmentRecords,
         expenseCategories,
         activeTab,
+        activeOverviewRange,
+        overviewRangeOptions,
+        overviewRangeLabel,
         query,
         status,
         uploading,
@@ -1004,6 +1228,8 @@ export const useFinanceWorkspace = () => {
         importPreviewCredits,
         importPreviewByCategory,
         monthlyMax,
+        rangedMonthlyCashFlow,
+        rangedSpendingByCategory,
         spendingTrend,
         spendingTrendClass,
         savingsRateText,
@@ -1012,6 +1238,9 @@ export const useFinanceWorkspace = () => {
         growthClass,
         chartSeries,
         chartDots,
+        chartDateLabels,
+        chartValueLabels,
+        categorySpendingTotal,
         selectFile,
         uploadCsv,
         saveImportPreview,
@@ -1052,7 +1281,6 @@ export const useFinanceWorkspace = () => {
         percent,
         dateLabel,
         barHeight,
-        categoryWidth,
         amountClass,
         matchTargetLabel
     };

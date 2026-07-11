@@ -59,7 +59,7 @@ public static class FinanceAnalytics
                 .Take(6)
                 .ToList(),
             MonthlyCashFlow = BuildMonthlyCashFlow(transactions, data.IncomeRecords, payrollDeductions),
-            SpendingByCategory = BuildCategorySpending(transactions, payrollDeductions, currentMonth),
+            SpendingByCategory = BuildCategorySpending(transactions, payrollDeductions, currentYear, today),
             NetWorthHistory = netWorthHistory,
             AccountTrajectories = BuildAccountTrajectories(data.Accounts),
             RecentTransactions = transactions
@@ -203,11 +203,14 @@ public static class FinanceAnalytics
     private static IReadOnlyList<CategorySpend> BuildCategorySpending(
         IReadOnlyList<TransactionRecord> transactions,
         IReadOnlyList<PayrollDeductionRecord> payrollDeductions,
-        DateOnly month)
+        DateOnly start,
+        DateOnly end)
     {
         var transactionSpending = transactions
-            .Where(transaction => IsSameMonth(transaction.Date, month)
+            .Where(transaction => transaction.Date >= start
+                && transaction.Date <= end
                 && !IsCashFlowNeutral(transaction)
+                && !IsTaxes(transaction.Category)
                 && transaction.Amount < 0)
             .Select(transaction => new
             {
@@ -215,7 +218,10 @@ public static class FinanceAnalytics
                 Amount = Math.Abs(transaction.Amount)
             });
         var payrollSpending = payrollDeductions
-            .Where(record => IsSameMonth(record.Date, month) && record.Amount > 0)
+            .Where(record => record.Date >= start
+                && record.Date <= end
+                && !IsTaxes(record.Category)
+                && record.Amount > 0)
             .Select(record => new
             {
                 record.Category,
@@ -240,6 +246,9 @@ public static class FinanceAnalytics
 
     private static bool IsSameMonth(DateOnly date, DateOnly month) =>
         date.Year == month.Year && date.Month == month.Month;
+
+    private static bool IsTaxes(string category) =>
+        string.Equals(category, ExpenseCategories.Taxes, StringComparison.OrdinalIgnoreCase);
 
     private static decimal Spending(
         IReadOnlyList<TransactionRecord> transactions,

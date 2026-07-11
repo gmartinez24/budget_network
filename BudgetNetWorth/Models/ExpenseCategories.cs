@@ -12,6 +12,7 @@ public static class ExpenseCategories
     public const string Clothes = "Clothes";
     public const string Fitness = "Fitness";
     public const string CarExpenses = "Car Expenses";
+    public const string Taxes = "Taxes";
     public const string Misc = "Misc";
     public const string RentWaterFees = "Rent + Water & Fees";
     public const string Electricity = "Electricity";
@@ -36,6 +37,7 @@ public static class ExpenseCategories
         Clothes,
         Fitness,
         CarExpenses,
+        Taxes,
         Misc,
         RentWaterFees,
         Electricity,

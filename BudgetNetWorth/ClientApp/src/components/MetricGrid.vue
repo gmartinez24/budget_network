@@ -28,11 +28,6 @@ const {
             <small>Recorded income year to date</small>
         </article>
         <article class="metric">
-            <span>Gross income this month</span>
-            <strong>{{ money(overview.monthIncome) }}</strong>
-            <small>Current month gross income</small>
-        </article>
-        <article class="metric">
             <span>Gross savings rate</span>
             <strong>{{ percent(overview.grossSavingsRate) }}</strong>
             <small :class="savingsRateClass">{{ savingsRateText }}</small>

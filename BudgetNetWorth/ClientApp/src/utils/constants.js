@@ -11,6 +11,7 @@ export const commonCategories = [
     'Clothes',
     'Fitness',
     'Car Expenses',
+    'Taxes',
     'Misc',
     'Rent + Water & Fees',
     'Electricity',
