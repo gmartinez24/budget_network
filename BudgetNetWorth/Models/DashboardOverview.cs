@@ -27,6 +27,7 @@ public sealed class AccountOverview
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Type { get; set; } = string.Empty;
+    public string Classification { get; set; } = string.Empty;
     public string Institution { get; set; } = string.Empty;
     public decimal CurrentBalance { get; set; }
     public decimal SignedBalance { get; set; }

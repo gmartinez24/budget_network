@@ -5,13 +5,14 @@ const {
     account,
     balance,
     overview,
-    accountBalanceEdit,
+    accountClassifications,
+    accountEdit,
     saveAccount,
     saveAccountSnapshot,
-    isEditingAccountBalance,
-    saveAccountBalanceEdit,
-    cancelAccountBalanceEdit,
-    editAccountBalance,
+    isEditingAccount,
+    saveAccountEdit,
+    cancelAccountEdit,
+    editAccount,
     deleteAccount,
     dateLabel,
     money
@@ -34,10 +35,16 @@ const {
                         <input v-model="account.name" type="text" placeholder="401k, Mortgage, Checking">
                     </label>
                     <label>
-                        Type
+                        Balance type
                         <select v-model="account.type">
                             <option>Asset</option>
                             <option>Liability</option>
+                        </select>
+                    </label>
+                    <label>
+                        Classification
+                        <select v-model="account.classification">
+                            <option v-for="classification in accountClassifications" :key="classification">{{ classification }}</option>
                         </select>
                     </label>
                     <label>
@@ -86,7 +93,8 @@ const {
                     <thead>
                         <tr>
                             <th>Account</th>
-                            <th>Type</th>
+                            <th>Classification</th>
+                            <th>Balance type</th>
                             <th>Institution</th>
                             <th>Last updated</th>
                             <th class="amount-cell">Balance</th>
@@ -96,39 +104,57 @@ const {
                     </thead>
                     <tbody>
                         <tr v-for="item in overview.accounts" :key="item.id">
-                            <td>{{ item.name }}</td>
-                            <td><span class="pill">{{ item.type }}</span></td>
-                            <td>{{ item.institution || 'Manual' }}</td>
+                            <td>
+                                <input v-if="isEditingAccount(item)" v-model="accountEdit.name" class="account-name-edit" type="text" aria-label="Account name">
+                                <strong v-else>{{ item.name }}</strong>
+                            </td>
+                            <td>
+                                <select v-if="isEditingAccount(item)" v-model="accountEdit.classification" class="account-classification-edit" aria-label="Account classification">
+                                    <option v-for="classification in accountClassifications" :key="classification">{{ classification }}</option>
+                                </select>
+                                <span v-else class="pill classification-pill">{{ item.classification || 'Other' }}</span>
+                            </td>
+                            <td>
+                                <select v-if="isEditingAccount(item)" v-model="accountEdit.type" class="account-type-edit" aria-label="Balance type">
+                                    <option>Asset</option>
+                                    <option>Liability</option>
+                                </select>
+                                <span v-else class="pill">{{ item.type }}</span>
+                            </td>
+                            <td>
+                                <input v-if="isEditingAccount(item)" v-model="accountEdit.institution" class="account-institution-edit" type="text" aria-label="Institution">
+                                <span v-else>{{ item.institution || 'Manual' }}</span>
+                            </td>
                             <td>
                                 <input
-                                    v-if="isEditingAccountBalance(item)"
-                                    v-model="accountBalanceEdit.date"
+                                    v-if="isEditingAccount(item)"
+                                    v-model="accountEdit.date"
                                     class="account-date-edit"
                                     type="date">
                                 <span v-else>{{ item.lastUpdated ? dateLabel(item.lastUpdated) : 'No snapshots' }}</span>
                             </td>
                             <td class="amount-cell">
                                 <input
-                                    v-if="isEditingAccountBalance(item)"
-                                    v-model.number="accountBalanceEdit.balance"
+                                    v-if="isEditingAccount(item)"
+                                    v-model.number="accountEdit.balance"
                                     class="account-balance-edit"
                                     type="number"
                                     min="0"
                                     step="0.01"
-                                    @keydown.enter.prevent="saveAccountBalanceEdit(item)"
-                                    @keydown.escape.prevent="cancelAccountBalanceEdit">
+                                    @keydown.enter.prevent="saveAccountEdit(item)"
+                                    @keydown.escape.prevent="cancelAccountEdit">
                                 <span v-else>{{ money(item.currentBalance) }}</span>
                             </td>
                             <td class="amount-cell" :class="item.signedBalance >= 0 ? 'good' : 'bad'">
                                 {{ money(item.signedBalance) }}
                             </td>
                             <td class="action-cell">
-                                <template v-if="isEditingAccountBalance(item)">
-                                    <button class="text-button rule-button" type="button" @click="saveAccountBalanceEdit(item)">Save</button>
-                                    <button class="text-button" type="button" @click="cancelAccountBalanceEdit">Cancel</button>
+                                <template v-if="isEditingAccount(item)">
+                                    <button class="text-button rule-button" type="button" @click="saveAccountEdit(item)">Save</button>
+                                    <button class="text-button" type="button" @click="cancelAccountEdit">Cancel</button>
                                 </template>
                                 <template v-else>
-                                    <button class="text-button rule-button" type="button" @click="editAccountBalance(item)">Edit</button>
+                                    <button class="text-button rule-button" type="button" @click="editAccount(item)">Edit</button>
                                     <button class="text-button" type="button" @click="deleteAccount(item)">Delete</button>
                                 </template>
                             </td>

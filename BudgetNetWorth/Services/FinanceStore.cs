@@ -87,6 +87,35 @@ public sealed class FinanceStore
         }
     }
 
+    public async Task<TransactionRecord> AddTransactionAsync(
+        TransactionRecord transaction,
+        bool applyCategoryRules = true)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var data = await LoadCoreAsync();
+            NormalizeImportedTransaction(transaction);
+            if (applyCategoryRules)
+            {
+                ApplyCategoryRules(data.CategoryRules, transaction);
+            }
+
+            data.Transactions.Add(transaction);
+            data.Transactions = data.Transactions
+                .OrderByDescending(item => item.Date)
+                .ThenBy(item => item.Description)
+                .ToList();
+
+            await SaveCoreAsync(data);
+            return transaction;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<IncomeRecord> AddIncomeRecordAsync(IncomeRecord record)
     {
         await _gate.WaitAsync();
@@ -268,6 +297,7 @@ public sealed class FinanceStore
                 account.Id = account.Id == Guid.Empty ? Guid.NewGuid() : account.Id;
                 account.Name = account.Name.Trim();
                 account.Type = AccountTypes.Normalize(account.Type);
+                account.Classification = AccountClassifications.Normalize(account.Classification);
                 account.Institution = account.Institution.Trim();
                 account.Snapshots = account.Snapshots
                     .OrderBy(snapshot => snapshot.Date)
@@ -278,6 +308,7 @@ public sealed class FinanceStore
             {
                 existing.Name = account.Name.Trim();
                 existing.Type = AccountTypes.Normalize(account.Type);
+                existing.Classification = AccountClassifications.Normalize(account.Classification);
                 existing.Institution = account.Institution.Trim();
             }
 
@@ -288,6 +319,65 @@ public sealed class FinanceStore
 
             await SaveCoreAsync(data);
             return existing ?? account;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<NetWorthAccount?> UpdateAccountAsync(
+        Guid accountId,
+        NetWorthAccount updates,
+        AccountSnapshot currentSnapshot)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            var data = await LoadCoreAsync();
+            var account = data.Accounts.FirstOrDefault(item => item.Id == accountId);
+            if (account is null)
+            {
+                return null;
+            }
+
+            account.Name = updates.Name.Trim();
+            account.Type = AccountTypes.Normalize(updates.Type);
+            account.Classification = AccountClassifications.Normalize(updates.Classification);
+            account.Institution = updates.Institution.Trim();
+
+            var latest = account.Snapshots
+                .OrderBy(snapshot => snapshot.Date)
+                .LastOrDefault();
+            var snapshotForDate = account.Snapshots
+                .FirstOrDefault(snapshot => snapshot.Id != latest?.Id && snapshot.Date == currentSnapshot.Date);
+
+            if (latest is null)
+            {
+                currentSnapshot.Id = currentSnapshot.Id == Guid.Empty ? Guid.NewGuid() : currentSnapshot.Id;
+                account.Snapshots.Add(currentSnapshot);
+            }
+            else if (snapshotForDate is not null)
+            {
+                snapshotForDate.Balance = currentSnapshot.Balance;
+                account.Snapshots.Remove(latest);
+            }
+            else
+            {
+                latest.Date = currentSnapshot.Date;
+                latest.Balance = currentSnapshot.Balance;
+            }
+
+            account.Snapshots = account.Snapshots
+                .OrderBy(snapshot => snapshot.Date)
+                .ToList();
+            data.Accounts = data.Accounts
+                .OrderBy(item => AccountTypes.IsLiability(item.Type))
+                .ThenBy(item => item.Name)
+                .ToList();
+
+            await SaveCoreAsync(data);
+            return account;
         }
         finally
         {
@@ -596,6 +686,15 @@ public sealed class FinanceStore
             rule.MatchTarget = CategoryRuleTargets.Normalize(rule.MatchTarget);
             rule.MatchText = CsvTransactionImporter.NormalizeRuleText(rule.MatchText);
             rule.Category = string.IsNullOrWhiteSpace(rule.Category) ? ExpenseCategories.Misc : rule.Category.Trim();
+        }
+
+        foreach (var account in data.Accounts)
+        {
+            account.Name = account.Name.Trim();
+            account.Type = AccountTypes.Normalize(account.Type);
+            account.Classification = AccountClassifications.Normalize(account.Classification);
+            account.Institution = account.Institution?.Trim() ?? string.Empty;
+            account.Snapshots ??= [];
         }
     }
 

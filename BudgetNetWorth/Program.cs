@@ -43,6 +43,8 @@ app.MapGet("/api/accounts", async (FinanceStore store) =>
         .ToList());
 });
 
+app.MapGet("/api/account-classifications", () => Results.Ok(AccountClassifications.All));
+
 app.MapGet("/api/expense-categories", () => Results.Ok(ExpenseCategories.All));
 
 app.MapGet("/api/category-rules", async (FinanceStore store) =>
@@ -117,6 +119,33 @@ app.MapPost("/api/transactions/import", async (
 
     var result = await store.AddTransactionsAsync(parsed.Transactions);
     return Results.Ok(result);
+});
+
+app.MapPost("/api/transactions", async (TransactionRecord transaction, FinanceStore store) =>
+{
+    if (transaction.Date == default)
+    {
+        transaction.Date = DateOnly.FromDateTime(DateTime.Today);
+    }
+
+    if (string.IsNullOrWhiteSpace(transaction.Description))
+    {
+        return Results.BadRequest(new { message = "Description is required." });
+    }
+
+    if (transaction.Amount == 0)
+    {
+        return Results.BadRequest(new { message = "Amount must be nonzero." });
+    }
+
+    transaction.Source = "Manual";
+    if (string.IsNullOrWhiteSpace(transaction.AccountName))
+    {
+        transaction.AccountName = "Manual entry";
+    }
+
+    var saved = await store.AddTransactionAsync(transaction);
+    return Results.Ok(saved);
 });
 
 app.MapGet("/api/income", async (FinanceStore store) =>
@@ -202,6 +231,7 @@ app.MapPost("/api/accounts", async (NetWorthAccount account, FinanceStore store)
     }
 
     account.Type = AccountTypes.Normalize(account.Type);
+    account.Classification = AccountClassifications.Normalize(account.Classification);
     account.Snapshots ??= [];
 
     if (account.Snapshots.Any(snapshot => snapshot.Balance < 0))
@@ -211,6 +241,42 @@ app.MapPost("/api/accounts", async (NetWorthAccount account, FinanceStore store)
 
     var saved = await store.UpsertAccountAsync(account);
     return Results.Ok(saved);
+});
+
+app.MapPut("/api/accounts/{accountId:guid}", async (
+    Guid accountId,
+    AccountUpdateRequest request,
+    FinanceStore store) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Name))
+    {
+        return Results.BadRequest(new { message = "Account name is required." });
+    }
+
+    if (request.Balance < 0)
+    {
+        return Results.BadRequest(new { message = "Enter account balances as positive numbers. Liability accounts are subtracted automatically." });
+    }
+
+    var updated = await store.UpdateAccountAsync(
+        accountId,
+        new NetWorthAccount
+        {
+            Id = accountId,
+            Name = request.Name,
+            Type = AccountTypes.Normalize(request.Type),
+            Classification = AccountClassifications.Normalize(request.Classification),
+            Institution = request.Institution
+        },
+        new AccountSnapshot
+        {
+            Date = request.BalanceDate,
+            Balance = request.Balance
+        });
+
+    return updated is null
+        ? Results.NotFound(new { message = "Account was not found." })
+        : Results.Ok(updated);
 });
 
 app.MapPost("/api/accounts/{accountId:guid}/snapshots", async (
@@ -339,3 +405,11 @@ static async Task<(IResult? Error, IReadOnlyList<TransactionRecord> Transactions
         ? (Results.BadRequest(new { message = "No transactions were found. Check that the file has recognizable CSV headers." }), [])
         : (null, imported);
 }
+
+public sealed record AccountUpdateRequest(
+    string Name,
+    string Type,
+    string Classification,
+    string Institution,
+    DateOnly BalanceDate,
+    decimal Balance);

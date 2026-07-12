@@ -84,6 +84,7 @@ public static class FinanceAnalytics
                     Id = account.Id,
                     Name = account.Name,
                     Type = AccountTypes.Normalize(account.Type),
+                    Classification = AccountClassifications.Normalize(account.Classification),
                     Institution = account.Institution,
                     CurrentBalance = balance,
                     SignedBalance = SignedBalance(account, balance),

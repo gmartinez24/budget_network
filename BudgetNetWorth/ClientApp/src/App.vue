@@ -18,18 +18,22 @@ const { activeTab, status } = workspace;
 </script>
 
 <template>
-    <AppHeader />
-    <main class="shell">
-        <MetricGrid />
+    <div class="app-frame">
         <TabBar :active-tab="activeTab" @select="activeTab = $event" />
-        <p v-if="status" class="status global-status">{{ status }}</p>
+        <div class="app-workspace">
+            <AppHeader :active-tab="activeTab" />
+            <main class="shell">
+                <MetricGrid v-if="activeTab === 'overview'" />
+                <p v-if="status" class="status global-status">{{ status }}</p>
 
-        <OverviewView v-show="activeTab === 'overview'" />
-        <ImportView v-show="activeTab === 'import'" />
-        <IncomeView v-show="activeTab === 'income'" />
-        <DeductionsView v-show="activeTab === 'deductions'" />
-        <SavingsView v-show="activeTab === 'savings'" />
-        <AccountsView v-show="activeTab === 'accounts'" />
-        <TransactionsView v-show="activeTab === 'transactions'" />
-    </main>
+                <section v-show="activeTab === 'overview'"><OverviewView /></section>
+                <section v-show="activeTab === 'import'"><ImportView /></section>
+                <section v-show="activeTab === 'income'"><IncomeView /></section>
+                <section v-show="activeTab === 'deductions'"><DeductionsView /></section>
+                <section v-show="activeTab === 'savings'"><SavingsView /></section>
+                <section v-show="activeTab === 'accounts'"><AccountsView /></section>
+                <section v-show="activeTab === 'transactions'"><TransactionsView /></section>
+            </main>
+        </div>
+    </div>
 </template>

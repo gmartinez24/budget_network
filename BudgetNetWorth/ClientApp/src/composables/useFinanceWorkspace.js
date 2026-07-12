@@ -44,6 +44,7 @@ export const useFinanceWorkspace = () => {
     const payrollDeductionRecords = ref([]);
     const savingsInvestmentRecords = ref([]);
     const expenseCategories = ref(commonCategories);
+    const accountClassifications = ref(['Cash', 'Investment', 'Retirement', 'Property', 'Credit Card', 'Loan', 'Other']);
     const activeTab = ref('overview');
     const activeOverviewRange = ref('ytd');
     const query = ref('');
@@ -62,9 +63,20 @@ export const useFinanceWorkspace = () => {
         file: null,
         treatPositiveAmountsAsExpenses: true
     });
+    const manualTransaction = reactive({
+        date: today(),
+        description: '',
+        merchant: '',
+        category: 'Misc',
+        amount: 0,
+        transactionKind: 'Expense',
+        accountName: '',
+        institution: ''
+    });
     const account = reactive({
         name: '',
         type: 'Asset',
+        classification: 'Cash',
         institution: '',
         startingBalance: 0
     });
@@ -73,8 +85,12 @@ export const useFinanceWorkspace = () => {
         date: today(),
         balance: 0
     });
-    const accountBalanceEdit = reactive({
+    const accountEdit = reactive({
         accountId: '',
+        name: '',
+        type: 'Asset',
+        classification: 'Other',
+        institution: '',
         date: today(),
         balance: 0
     });
@@ -114,7 +130,8 @@ export const useFinanceWorkspace = () => {
             payrollDeductionResponse,
             savingsInvestmentResponse,
             expenseCategoriesResponse,
-            categoryRulesResponse
+            categoryRulesResponse,
+            accountClassificationsResponse
         ] = await Promise.all([
             fetch('/api/overview'),
             fetch('/api/transactions'),
@@ -122,7 +139,8 @@ export const useFinanceWorkspace = () => {
             fetch('/api/payroll-deductions'),
             fetch('/api/savings-investments'),
             fetch('/api/expense-categories'),
-            fetch('/api/category-rules')
+            fetch('/api/category-rules'),
+            fetch('/api/account-classifications')
         ]);
 
         overview.value = await overviewResponse.json();
@@ -132,6 +150,7 @@ export const useFinanceWorkspace = () => {
         savingsInvestmentRecords.value = await savingsInvestmentResponse.json();
         expenseCategories.value = await expenseCategoriesResponse.json();
         categoryRules.value = await categoryRulesResponse.json();
+        accountClassifications.value = await accountClassificationsResponse.json();
 
         if (!balance.accountId && overview.value.accounts.length) {
             balance.accountId = overview.value.accounts[0].id;
@@ -240,6 +259,50 @@ export const useFinanceWorkspace = () => {
             newCategory.transactionId = '';
             newCategory.value = '';
         }
+    };
+
+    const saveManualTransaction = async () => {
+        const rawAmount = Number(manualTransaction.amount);
+        if (!manualTransaction.description.trim()) {
+            status.value = 'Description is required.';
+            return;
+        }
+
+        if (!rawAmount || Number.isNaN(rawAmount)) {
+            status.value = 'Amount must be nonzero.';
+            return;
+        }
+
+        const kind = manualTransaction.transactionKind || 'Expense';
+        const amount = kind === 'Expense'
+            ? -Math.abs(rawAmount)
+            : ['Income', 'Refund'].includes(kind)
+                ? Math.abs(rawAmount)
+                : rawAmount;
+
+        const response = await fetch('/api/transactions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                date: manualTransaction.date,
+                description: manualTransaction.description,
+                merchant: manualTransaction.merchant,
+                category: manualTransaction.category,
+                amount,
+                transactionKind: kind,
+                accountName: manualTransaction.accountName,
+                institution: manualTransaction.institution
+            })
+        });
+        const result = await response.json();
+
+        if (!response.ok) {
+            status.value = result.message ?? 'Could not save transaction.';
+            return;
+        }
+
+        status.value = `${money(result.amount)} transaction saved.`;
+        await refresh();
     };
 
     const deleteTransaction = async (transaction) => {
@@ -497,8 +560,6 @@ export const useFinanceWorkspace = () => {
         }
 
         status.value = `${money(result.grossIncome)} gross income saved.`;
-        income.source = '';
-        income.grossIncome = 0;
         await refresh();
     };
 
@@ -546,8 +607,6 @@ export const useFinanceWorkspace = () => {
         }
 
         status.value = `${money(result.amount)} payroll deduction added to spending.`;
-        payrollDeduction.description = '';
-        payrollDeduction.amount = 0;
         await refresh();
     };
 
@@ -595,10 +654,6 @@ export const useFinanceWorkspace = () => {
         }
 
         status.value = `${money(result.amount)} saved/invested.`;
-        savingsInvestment.accountName = '';
-        savingsInvestment.category = 'Savings';
-        savingsInvestment.description = '';
-        savingsInvestment.amount = 0;
         await refresh();
     };
 
@@ -633,6 +688,7 @@ export const useFinanceWorkspace = () => {
             body: JSON.stringify({
                 name: account.name,
                 type: account.type,
+                classification: account.classification,
                 institution: account.institution
             })
         });
@@ -686,44 +742,61 @@ export const useFinanceWorkspace = () => {
         }
     };
 
-    const editAccountBalance = (item) => {
-        accountBalanceEdit.accountId = item.id;
-        accountBalanceEdit.date = item.lastUpdated ?? today();
-        accountBalanceEdit.balance = Number(item.currentBalance ?? 0);
+    const editAccount = (item) => {
+        accountEdit.accountId = item.id;
+        accountEdit.name = item.name;
+        accountEdit.type = item.type;
+        accountEdit.classification = item.classification || 'Other';
+        accountEdit.institution = item.institution || '';
+        accountEdit.date = item.lastUpdated ?? today();
+        accountEdit.balance = Number(item.currentBalance ?? 0);
     };
 
-    const cancelAccountBalanceEdit = () => {
-        accountBalanceEdit.accountId = '';
-        accountBalanceEdit.date = today();
-        accountBalanceEdit.balance = 0;
+    const cancelAccountEdit = () => {
+        accountEdit.accountId = '';
+        accountEdit.name = '';
+        accountEdit.type = 'Asset';
+        accountEdit.classification = 'Other';
+        accountEdit.institution = '';
+        accountEdit.date = today();
+        accountEdit.balance = 0;
     };
 
-    const isEditingAccountBalance = (item) => accountBalanceEdit.accountId === item.id;
+    const isEditingAccount = (item) => accountEdit.accountId === item.id;
 
-    const saveAccountBalanceEdit = async (item) => {
-        if (Number(accountBalanceEdit.balance) < 0) {
+    const saveAccountEdit = async (item) => {
+        if (!accountEdit.name.trim()) {
+            status.value = 'Account name is required.';
+            return;
+        }
+
+        if (Number(accountEdit.balance) < 0) {
             status.value = 'Enter account balances as positive numbers. Liability accounts are subtracted automatically.';
             return;
         }
 
-        const response = await fetch(`/api/accounts/${item.id}/snapshots`, {
-            method: 'POST',
+        const response = await fetch(`/api/accounts/${item.id}`, {
+            method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                date: accountBalanceEdit.date || today(),
-                balance: Number(accountBalanceEdit.balance)
+                name: accountEdit.name,
+                type: accountEdit.type,
+                classification: accountEdit.classification,
+                institution: accountEdit.institution,
+                balanceDate: accountEdit.date || today(),
+                balance: Number(accountEdit.balance)
             })
         });
         const result = await response.json();
 
         if (response.ok) {
-            status.value = `${item.name} balance updated for ${dateLabel(result.date)}.`;
-            cancelAccountBalanceEdit();
+            status.value = `${result.name} account updated.`;
+            cancelAccountEdit();
             await refresh();
             return;
         }
 
-        status.value = result.message ?? 'Could not update account balance.';
+        status.value = result.message ?? 'Could not update account.';
     };
 
     const deleteAccount = async (item) => {
@@ -742,8 +815,8 @@ export const useFinanceWorkspace = () => {
                 balance.accountId = '';
             }
 
-            if (accountBalanceEdit.accountId === item.id) {
-                cancelAccountBalanceEdit();
+            if (accountEdit.accountId === item.id) {
+                cancelAccountEdit();
             }
 
             await refresh();
@@ -1202,6 +1275,7 @@ export const useFinanceWorkspace = () => {
         payrollDeductionRecords,
         savingsInvestmentRecords,
         expenseCategories,
+        accountClassifications,
         activeTab,
         activeOverviewRange,
         overviewRangeOptions,
@@ -1211,12 +1285,13 @@ export const useFinanceWorkspace = () => {
         uploading,
         savingImport,
         upload,
+        manualTransaction,
         importPreview,
         newCategory,
         transactionKinds,
         account,
         balance,
-        accountBalanceEdit,
+        accountEdit,
         income,
         payrollDeduction,
         savingsInvestment,
@@ -1246,6 +1321,7 @@ export const useFinanceWorkspace = () => {
         saveImportPreview,
         discardImportPreview,
         removePreviewTransaction,
+        saveManualTransaction,
         deleteTransaction,
         clearTransactions,
         recategorizeTransaction,
@@ -1271,10 +1347,10 @@ export const useFinanceWorkspace = () => {
         deleteSavingsInvestment,
         saveAccount,
         saveAccountSnapshot,
-        editAccountBalance,
-        cancelAccountBalanceEdit,
-        isEditingAccountBalance,
-        saveAccountBalanceEdit,
+        editAccount,
+        cancelAccountEdit,
+        isEditingAccount,
+        saveAccountEdit,
         deleteAccount,
         refresh,
         money,
