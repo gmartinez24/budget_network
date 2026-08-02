@@ -23,9 +23,12 @@ export const useFinanceWorkspace = () => {
         previousMonthSpending: 0,
         monthIncome: 0,
         yearSpending: 0,
+        yearSpendingExcludingTaxes: 0,
+        yearTaxesPaid: 0,
         yearGrossIncome: 0,
         yearSavingsInvestments: 0,
         grossSavingsRate: 0,
+        cashAvailable: 0,
         currentNetWorth: 0,
         netWorthGrowth: 0,
         accounts: [],
@@ -43,8 +46,12 @@ export const useFinanceWorkspace = () => {
     const incomeRecords = ref([]);
     const payrollDeductionRecords = ref([]);
     const savingsInvestmentRecords = ref([]);
+    const investmentHoldings = ref([]);
+    const goals = ref([]);
     const expenseCategories = ref(commonCategories);
     const accountClassifications = ref(['Cash', 'Investment', 'Retirement', 'Property', 'Credit Card', 'Loan', 'Other']);
+    const plaidStatus = ref({ configured: false, environment: 'sandbox', trialItemLimit: 10, items: [] });
+    const plaidBusy = ref(false);
     const activeTab = ref('overview');
     const activeOverviewRange = ref('ytd');
     const query = ref('');
@@ -97,7 +104,13 @@ export const useFinanceWorkspace = () => {
     const income = reactive({
         date: today(),
         source: '',
-        grossIncome: 0
+        grossIncome: 0,
+        healthInsurance: 0,
+        dentalInsurance: 0,
+        visionInsurance: 0,
+        federalTax: 0,
+        ficaTax: 0,
+        retirement401k: 0
     });
     const payrollDeduction = reactive({
         date: today(),
@@ -129,18 +142,24 @@ export const useFinanceWorkspace = () => {
             incomeResponse,
             payrollDeductionResponse,
             savingsInvestmentResponse,
+            investmentHoldingsResponse,
+            goalsResponse,
             expenseCategoriesResponse,
             categoryRulesResponse,
-            accountClassificationsResponse
+            accountClassificationsResponse,
+            plaidStatusResponse
         ] = await Promise.all([
             fetch('/api/overview'),
             fetch('/api/transactions'),
             fetch('/api/income'),
             fetch('/api/payroll-deductions'),
             fetch('/api/savings-investments'),
+            fetch('/api/investment-holdings'),
+            fetch('/api/goals'),
             fetch('/api/expense-categories'),
             fetch('/api/category-rules'),
-            fetch('/api/account-classifications')
+            fetch('/api/account-classifications'),
+            fetch('/api/plaid/status')
         ]);
 
         overview.value = await overviewResponse.json();
@@ -148,9 +167,12 @@ export const useFinanceWorkspace = () => {
         incomeRecords.value = await incomeResponse.json();
         payrollDeductionRecords.value = await payrollDeductionResponse.json();
         savingsInvestmentRecords.value = await savingsInvestmentResponse.json();
+        investmentHoldings.value = await investmentHoldingsResponse.json();
+        goals.value = await goalsResponse.json();
         expenseCategories.value = await expenseCategoriesResponse.json();
         categoryRules.value = await categoryRulesResponse.json();
         accountClassifications.value = await accountClassificationsResponse.json();
+        plaidStatus.value = await plaidStatusResponse.json();
 
         if (!balance.accountId && overview.value.accounts.length) {
             balance.accountId = overview.value.accounts[0].id;
@@ -543,13 +565,19 @@ export const useFinanceWorkspace = () => {
             return;
         }
 
-        const response = await fetch('/api/income', {
+        const response = await fetch('/api/income/payroll', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 date: income.date,
-                source: income.source,
-                grossIncome: Number(income.grossIncome)
+                description: income.source,
+                grossIncome: Number(income.grossIncome),
+                healthInsurance: Number(income.healthInsurance),
+                dentalInsurance: Number(income.dentalInsurance),
+                visionInsurance: Number(income.visionInsurance),
+                federalTax: Number(income.federalTax),
+                ficaTax: Number(income.ficaTax),
+                retirement401k: Number(income.retirement401k)
             })
         });
         const result = await response.json();
@@ -559,12 +587,20 @@ export const useFinanceWorkspace = () => {
             return;
         }
 
-        status.value = `${money(result.grossIncome)} gross income saved.`;
+        status.value = `${money(result.income.grossIncome)} gross income saved with ${result.deductions.length} deduction${result.deductions.length === 1 ? '' : 's'}${result.retirementSavings ? ' and a 401k saving entry' : ''}.`;
+        income.source = '';
+        income.grossIncome = 0;
+        income.healthInsurance = 0;
+        income.dentalInsurance = 0;
+        income.visionInsurance = 0;
+        income.federalTax = 0;
+        income.ficaTax = 0;
+        income.retirement401k = 0;
         await refresh();
     };
 
     const deleteIncome = async (record) => {
-        const confirmed = window.confirm(`Delete ${money(record.grossIncome)} income from ${dateLabel(record.date)}?`);
+        const confirmed = window.confirm(`Delete ${money(record.grossIncome)} income from ${dateLabel(record.date)}? Any deductions and 401k savings linked to this payroll entry will also be deleted.`);
         if (!confirmed) {
             return;
         }
@@ -676,6 +712,136 @@ export const useFinanceWorkspace = () => {
         status.value = 'Could not delete savings/investment entry.';
     };
 
+    const saveGoal = async (goal, goalId = '') => {
+        if (!goal.name?.trim() || Number(goal.targetAmount) <= 0) {
+            status.value = 'Goal name and target amount are required.';
+            return false;
+        }
+
+        const response = await fetch(goalId ? `/api/goals/${goalId}` : '/api/goals', {
+            method: goalId ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: goal.name,
+                targetAmount: Number(goal.targetAmount),
+                targetDate: goal.targetDate || null,
+                notes: goal.notes || '',
+                linkedAccountIds: [...(goal.linkedAccountIds ?? [])]
+            })
+        });
+        const result = await safeJson(response);
+
+        if (!response.ok) {
+            status.value = result.message ?? 'Could not save goal.';
+            return false;
+        }
+
+        status.value = `${result.name} goal ${goalId ? 'updated' : 'created'}.`;
+        await refresh();
+        return true;
+    };
+
+    const deleteGoal = async (goal) => {
+        const confirmed = window.confirm(`Delete the ${goal.name} goal and its manual contribution history?`);
+        if (!confirmed) {
+            return false;
+        }
+
+        const response = await fetch(`/api/goals/${goal.id}`, { method: 'DELETE' });
+        if (!response.ok) {
+            status.value = 'Could not delete goal.';
+            return false;
+        }
+
+        status.value = `${goal.name} goal deleted.`;
+        await refresh();
+        return true;
+    };
+
+    const addGoalContribution = async (goalId, contribution) => {
+        if (Number(contribution.amount) <= 0) {
+            status.value = 'Contribution amount must be greater than zero.';
+            return false;
+        }
+
+        const response = await fetch(`/api/goals/${goalId}/contributions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                date: contribution.date,
+                amount: Number(contribution.amount),
+                note: contribution.note || ''
+            })
+        });
+        const result = await safeJson(response);
+
+        if (!response.ok) {
+            status.value = result.message ?? 'Could not add contribution.';
+            return false;
+        }
+
+        status.value = `${money(result.amount)} added toward your goal.`;
+        await refresh();
+        return true;
+    };
+
+    const deleteGoalContribution = async (goalId, contribution) => {
+        const response = await fetch(`/api/goals/${goalId}/contributions/${contribution.id}`, {
+            method: 'DELETE'
+        });
+        if (!response.ok) {
+            status.value = 'Could not remove contribution.';
+            return false;
+        }
+
+        status.value = 'Manual contribution removed.';
+        await refresh();
+        return true;
+    };
+
+    const saveGoalMilestone = async (goalId, milestone, milestoneId = '') => {
+        if (!milestone.name?.trim() || Number(milestone.targetAmount) <= 0) {
+            status.value = 'Milestone name and amount are required.';
+            return false;
+        }
+
+        const url = milestoneId
+            ? `/api/goals/${goalId}/milestones/${milestoneId}`
+            : `/api/goals/${goalId}/milestones`;
+        const response = await fetch(url, {
+            method: milestoneId ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: milestone.name,
+                targetAmount: Number(milestone.targetAmount)
+            })
+        });
+        const result = await safeJson(response);
+
+        if (!response.ok) {
+            status.value = result.message ?? 'Could not save milestone.';
+            return false;
+        }
+
+        status.value = `${result.name} milestone saved.`;
+        await refresh();
+        return true;
+    };
+
+    const deleteGoalMilestone = async (goalId, milestone) => {
+        const response = await fetch(`/api/goals/${goalId}/milestones/${milestone.id}`, {
+            method: 'DELETE'
+        });
+        if (!response.ok) {
+            status.value = 'Could not delete milestone.';
+            return false;
+        }
+
+        status.value = 'Milestone deleted.';
+        await refresh();
+        return true;
+    };
+
     const saveAccount = async () => {
         if (!account.name.trim()) {
             status.value = 'Account name is required.';
@@ -717,6 +883,134 @@ export const useFinanceWorkspace = () => {
         account.startingBalance = 0;
         await refresh();
     };
+
+    const openPlaidLink = async (connectionType = 'banking') => {
+        if (!window.Plaid) {
+            status.value = 'Plaid Link could not load. Check your internet connection and try again.';
+            return;
+        }
+
+        plaidBusy.value = true;
+        status.value = '';
+        try {
+            const response = await fetch('/api/plaid/link-token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ connectionType })
+            });
+            const result = await safeJson(response);
+            if (!response.ok) {
+                throw new Error(result.message ?? 'Could not start Plaid Link.');
+            }
+
+            let handler;
+            handler = window.Plaid.create({
+                token: result.linkToken,
+                onSuccess: async (publicToken, metadata) => {
+                    handler.destroy();
+                    await exchangePlaidToken(publicToken, metadata, connectionType);
+                },
+                onExit: (error) => {
+                    handler.destroy();
+                    plaidBusy.value = false;
+                    if (error) {
+                        status.value = error.display_message || error.error_message || 'Plaid Link closed with an error.';
+                    }
+                }
+            });
+            handler.open();
+        } catch (error) {
+            plaidBusy.value = false;
+            status.value = error.message;
+        }
+    };
+
+    const exchangePlaidToken = async (publicToken, metadata, connectionType) => {
+        plaidBusy.value = true;
+        try {
+            const response = await fetch('/api/plaid/exchange', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    publicToken,
+                    institutionId: metadata?.institution?.institution_id ?? '',
+                    institutionName: metadata?.institution?.name ?? 'Connected institution',
+                    connectionType
+                })
+            });
+            const result = await safeJson(response);
+            if (!response.ok) {
+                throw new Error(result.message ?? 'The institution connected, but its first sync failed.');
+            }
+
+            const holdingsMessage = result.holdingsUpdated ? ` and ${result.holdingsUpdated} holdings` : '';
+            status.value = `${result.accountsUpdated} accounts connected, ${result.transactionsAdded} transactions added${holdingsMessage}.`;
+            await refresh();
+        } catch (error) {
+            status.value = error.message;
+            await refresh();
+        } finally {
+            plaidBusy.value = false;
+        }
+    };
+
+    const syncPlaidItem = async (item) => {
+        plaidBusy.value = true;
+        status.value = `Syncing ${item.institutionName}…`;
+        try {
+            const response = await fetch(`/api/plaid/items/${encodeURIComponent(item.itemId)}/sync`, {
+                method: 'POST'
+            });
+            const result = await safeJson(response);
+            if (!response.ok) {
+                throw new Error(result.message ?? 'Plaid sync failed.');
+            }
+
+            const holdingsMessage = result.holdingsUpdated ? `, ${result.holdingsUpdated} holdings` : '';
+            status.value = `${item.institutionName} synced: ${result.accountsUpdated} balances${holdingsMessage}, ${result.transactionsAdded} new, ${result.transactionsModified} updated, ${result.transactionsRemoved} removed.`;
+            await refresh();
+        } catch (error) {
+            status.value = error.message;
+            await refresh();
+        } finally {
+            plaidBusy.value = false;
+        }
+    };
+
+    const syncAllPlaidItems = async () => {
+        for (const item of plaidStatus.value.items) {
+            await syncPlaidItem(item);
+        }
+    };
+
+    const disconnectPlaidItem = async (item) => {
+        const confirmed = window.confirm(`Disconnect ${item.institutionName} from Plaid? Imported history stays in this app, and Plaid Trial does not restore the lifetime Item slot.`);
+        if (!confirmed) {
+            return;
+        }
+
+        plaidBusy.value = true;
+        try {
+            const response = await fetch(`/api/plaid/items/${encodeURIComponent(item.itemId)}`, {
+                method: 'DELETE'
+            });
+            const result = await safeJson(response);
+            if (!response.ok) {
+                throw new Error(result.message ?? 'Could not disconnect the Plaid Item.');
+            }
+
+            status.value = `${item.institutionName} disconnected. Existing accounts and transactions were kept.`;
+            await refresh();
+        } catch (error) {
+            status.value = error.message;
+        } finally {
+            plaidBusy.value = false;
+        }
+    };
+
+    const plaidTimeLabel = (value) => value
+        ? new Date(value).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+        : 'Never synced';
 
     const saveAccountSnapshot = async () => {
         if (!balance.accountId) {
@@ -1274,8 +1568,12 @@ export const useFinanceWorkspace = () => {
         incomeRecords,
         payrollDeductionRecords,
         savingsInvestmentRecords,
+        investmentHoldings,
+        goals,
         expenseCategories,
         accountClassifications,
+        plaidStatus,
+        plaidBusy,
         activeTab,
         activeOverviewRange,
         overviewRangeOptions,
@@ -1345,7 +1643,18 @@ export const useFinanceWorkspace = () => {
         deletePayrollDeduction,
         saveSavingsInvestment,
         deleteSavingsInvestment,
+        saveGoal,
+        deleteGoal,
+        addGoalContribution,
+        deleteGoalContribution,
+        saveGoalMilestone,
+        deleteGoalMilestone,
         saveAccount,
+        openPlaidLink,
+        syncPlaidItem,
+        syncAllPlaidItems,
+        disconnectPlaidItem,
+        plaidTimeLabel,
         saveAccountSnapshot,
         editAccount,
         cancelAccountEdit,

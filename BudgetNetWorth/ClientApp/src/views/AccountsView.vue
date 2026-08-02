@@ -7,6 +7,14 @@ const {
     overview,
     accountClassifications,
     accountEdit,
+    investmentHoldings,
+    plaidStatus,
+    plaidBusy,
+    openPlaidLink,
+    syncPlaidItem,
+    syncAllPlaidItems,
+    disconnectPlaidItem,
+    plaidTimeLabel,
     saveAccount,
     saveAccountSnapshot,
     isEditingAccount,
@@ -17,10 +25,76 @@ const {
     dateLabel,
     money
 } = useFinanceWorkspaceContext();
+
+const holdingQuantity = (value) => Number(value).toLocaleString(undefined, {
+    maximumFractionDigits: 6
+});
 </script>
 
 <template>
     <section>
+        <section class="panel plaid-panel">
+            <div class="panel-heading plaid-heading">
+                <div>
+                    <div class="plaid-title-row">
+                        <h2>Connected Accounts</h2>
+                        <span class="plaid-environment">{{ plaidStatus.environment }}</span>
+                    </div>
+                    <p>Bring in bank activity or investment balances, holdings, and history through Plaid</p>
+                </div>
+                <div class="plaid-actions">
+                    <button
+                        v-if="plaidStatus.items.length"
+                        class="secondary-button"
+                        type="button"
+                        :disabled="plaidBusy"
+                        @click="syncAllPlaidItems">
+                        {{ plaidBusy ? 'Syncing…' : 'Sync All' }}
+                    </button>
+                    <button
+                        class="primary-button"
+                        type="button"
+                        :disabled="plaidBusy || !plaidStatus.configured"
+                        @click="openPlaidLink('banking')">
+                        {{ plaidBusy ? 'Working…' : 'Connect Bank' }}
+                    </button>
+                    <button
+                        class="primary-button"
+                        type="button"
+                        :disabled="plaidBusy || !plaidStatus.configured"
+                        @click="openPlaidLink('investments')">
+                        {{ plaidBusy ? 'Working…' : 'Connect Investment' }}
+                    </button>
+                </div>
+            </div>
+
+            <div v-if="!plaidStatus.configured" class="plaid-setup-note">
+                <strong>Plaid credentials needed</strong>
+                <span>Set <code>Plaid__ClientId</code> and <code>Plaid__Secret</code>, then restart the app. Start in Sandbox before switching to Trial.</span>
+            </div>
+            <div v-else class="plaid-limit-note">
+                <span v-if="plaidStatus.environment === 'sandbox'">Sandbox connections use test data and do not consume Trial Item slots.</span>
+                <span v-else>{{ plaidStatus.items.length }} currently connected here · Plaid Trial allows 10 lifetime Production Items.</span>
+            </div>
+
+            <div v-if="plaidStatus.items.length" class="plaid-item-list">
+                <article v-for="item in plaidStatus.items" :key="item.itemId" class="plaid-item">
+                    <div class="plaid-item-mark">{{ item.institutionName.slice(0, 1).toUpperCase() }}</div>
+                    <div class="plaid-item-main">
+                        <div class="plaid-item-name">
+                            <strong>{{ item.institutionName }}</strong>
+                            <span class="plaid-type-pill">{{ item.connectionType === 'investments' ? 'Investment' : 'Bank' }}</span>
+                        </div>
+                        <span>Last sync: {{ plaidTimeLabel(item.lastSyncedAt) }}</span>
+                        <small v-if="item.lastError" class="bad">{{ item.lastError }}</small>
+                    </div>
+                    <button class="text-button rule-button" type="button" :disabled="plaidBusy" @click="syncPlaidItem(item)">Sync</button>
+                    <button class="text-button" type="button" :disabled="plaidBusy" @click="disconnectPlaidItem(item)">Disconnect</button>
+                </article>
+            </div>
+            <p v-else-if="plaidStatus.configured" class="empty plaid-empty">No institutions connected yet.</p>
+        </section>
+
         <div class="tab-panel single-panel">
             <div class="panel account-panel">
                 <div class="panel-heading">
@@ -106,7 +180,10 @@ const {
                         <tr v-for="item in overview.accounts" :key="item.id">
                             <td>
                                 <input v-if="isEditingAccount(item)" v-model="accountEdit.name" class="account-name-edit" type="text" aria-label="Account name">
-                                <strong v-else>{{ item.name }}</strong>
+                                <template v-else>
+                                    <strong>{{ item.name }}</strong>
+                                    <span v-if="item.source === 'Plaid'" class="plaid-source-pill">Plaid</span>
+                                </template>
                             </td>
                             <td>
                                 <select v-if="isEditingAccount(item)" v-model="accountEdit.classification" class="account-classification-edit" aria-label="Account classification">
@@ -163,6 +240,46 @@ const {
                 </table>
             </div>
             <p v-if="!overview.accounts.length" class="empty">Create your first asset or liability account.</p>
+        </section>
+
+        <section v-if="investmentHoldings.length" class="panel holdings-table-panel">
+            <div class="panel-heading">
+                <div>
+                    <h2>Investment Holdings</h2>
+                    <p>Latest positions from connected investment accounts</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Security</th>
+                            <th>Account</th>
+                            <th>Type</th>
+                            <th class="amount-cell">Quantity</th>
+                            <th class="amount-cell">Price</th>
+                            <th class="amount-cell">Value</th>
+                            <th class="amount-cell">Cost basis</th>
+                            <th>Price as of</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="holding in investmentHoldings" :key="`${holding.externalAccountId}-${holding.externalSecurityId}`">
+                            <td>
+                                <strong>{{ holding.securityName }}</strong>
+                                <span v-if="holding.tickerSymbol" class="plaid-source-pill">{{ holding.tickerSymbol }}</span>
+                            </td>
+                            <td>{{ holding.accountName }}<br><small>{{ holding.institution }}</small></td>
+                            <td><span class="pill">{{ holding.securityType || 'Investment' }}</span></td>
+                            <td class="amount-cell">{{ holdingQuantity(holding.quantity) }}</td>
+                            <td class="amount-cell">{{ money(holding.price) }}</td>
+                            <td class="amount-cell"><strong>{{ money(holding.value) }}</strong></td>
+                            <td class="amount-cell">{{ holding.costBasis == null ? '—' : money(holding.costBasis) }}</td>
+                            <td>{{ holding.priceAsOf ? dateLabel(holding.priceAsOf) : '—' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
     </section>
 </template>

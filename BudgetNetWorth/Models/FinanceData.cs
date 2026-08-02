@@ -8,6 +8,8 @@ public sealed class FinanceData
     public List<IncomeRecord> IncomeRecords { get; set; } = [];
     public List<PayrollDeductionRecord> PayrollDeductionRecords { get; set; } = [];
     public List<SavingsInvestmentRecord> SavingsInvestmentRecords { get; set; } = [];
+    public List<InvestmentHoldingRecord> InvestmentHoldings { get; set; } = [];
+    public List<SavingsGoal> SavingsGoals { get; set; } = [];
     public List<CategoryRule> CategoryRules { get; set; } = [];
     public bool LegacyPayrollDeductionsMigrated { get; set; }
 }

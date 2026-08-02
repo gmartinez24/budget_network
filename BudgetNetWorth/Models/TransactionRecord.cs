@@ -13,6 +13,9 @@ public sealed class TransactionRecord
     public string AccountName { get; set; } = "Imported account";
     public string Institution { get; set; } = string.Empty;
     public string Source { get; set; } = "CSV";
+    public string ExternalTransactionId { get; set; } = string.Empty;
+    public string ExternalAccountId { get; set; } = string.Empty;
+    public bool Pending { get; set; }
     public DateTime ImportedAt { get; set; } = DateTime.UtcNow;
     public string Fingerprint { get; set; } = string.Empty;
 }

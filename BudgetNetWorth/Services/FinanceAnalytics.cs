@@ -28,6 +28,7 @@ public static class FinanceAnalytics
             .ToList();
         var yearGrossIncome = currentYearIncomeRecords.Sum(record => record.GrossIncome);
         var yearSavingsInvestments = currentYearSavingsInvestmentRecords.Sum(record => record.Amount);
+        var accountOverview = BuildAccountOverview(data.Accounts);
         var netWorthHistory = BuildNetWorthHistory(data.Accounts);
         var latestNetWorth = netWorthHistory.LastOrDefault();
         var previousNetWorth = netWorthHistory.Count > 1 ? netWorthHistory[^2] : null;
@@ -38,14 +39,19 @@ public static class FinanceAnalytics
             PreviousMonthSpending = Spending(previousMonthTransactions, previousMonthPayrollDeductions),
             MonthIncome = currentMonthIncomeRecords.Sum(record => record.GrossIncome),
             YearSpending = Spending(currentYearTransactions, currentYearPayrollDeductions),
+            YearSpendingExcludingTaxes = SpendingExcludingTaxes(currentYearTransactions, currentYearPayrollDeductions),
+            YearTaxesPaid = TaxesPaid(currentYearTransactions, currentYearPayrollDeductions),
             YearGrossIncome = yearGrossIncome,
             YearSavingsInvestments = yearSavingsInvestments,
             GrossSavingsRate = yearGrossIncome == 0 ? 0 : yearSavingsInvestments / yearGrossIncome,
+            CashAvailable = accountOverview
+                .Where(account => string.Equals(account.Classification, AccountClassifications.Cash, StringComparison.OrdinalIgnoreCase))
+                .Sum(account => account.CurrentBalance),
             CurrentNetWorth = latestNetWorth?.NetWorth ?? 0,
             NetWorthGrowth = latestNetWorth is null || previousNetWorth is null
                 ? 0
                 : latestNetWorth.NetWorth - previousNetWorth.NetWorth,
-            Accounts = BuildAccountOverview(data.Accounts),
+            Accounts = accountOverview,
             RecentIncomeRecords = data.IncomeRecords
                 .OrderByDescending(record => record.Date)
                 .Take(6)
@@ -86,6 +92,7 @@ public static class FinanceAnalytics
                     Type = AccountTypes.Normalize(account.Type),
                     Classification = AccountClassifications.Normalize(account.Classification),
                     Institution = account.Institution,
+                    Source = account.Source,
                     CurrentBalance = balance,
                     SignedBalance = SignedBalance(account, balance),
                     SnapshotCount = account.Snapshots.Count,
@@ -259,6 +266,30 @@ public static class FinanceAnalytics
             .Sum(transaction => Math.Abs(transaction.Amount))
         + payrollDeductions
             .Where(record => record.Amount > 0)
+            .Sum(record => record.Amount);
+
+    private static decimal SpendingExcludingTaxes(
+        IReadOnlyList<TransactionRecord> transactions,
+        IReadOnlyList<PayrollDeductionRecord> payrollDeductions) =>
+        transactions
+            .Where(transaction => !IsCashFlowNeutral(transaction)
+                && !IsTaxes(transaction.Category)
+                && transaction.Amount < 0)
+            .Sum(transaction => Math.Abs(transaction.Amount))
+        + payrollDeductions
+            .Where(record => !IsTaxes(record.Category) && record.Amount > 0)
+            .Sum(record => record.Amount);
+
+    private static decimal TaxesPaid(
+        IReadOnlyList<TransactionRecord> transactions,
+        IReadOnlyList<PayrollDeductionRecord> payrollDeductions) =>
+        transactions
+            .Where(transaction => !IsCashFlowNeutral(transaction)
+                && IsTaxes(transaction.Category)
+                && transaction.Amount < 0)
+            .Sum(transaction => Math.Abs(transaction.Amount))
+        + payrollDeductions
+            .Where(record => IsTaxes(record.Category) && record.Amount > 0)
             .Sum(record => record.Amount);
 
     private static decimal Income(IReadOnlyList<TransactionRecord> transactions) =>

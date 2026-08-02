@@ -15,16 +15,21 @@ const sectionTitles = {
     overview: 'Dashboard',
     import: 'Import transactions',
     income: 'Income',
-    deductions: 'Payroll deductions',
     savings: 'Saving & investing',
+    goals: 'Savings goals',
     accounts: 'Accounts',
-    transactions: 'Transactions'
+    transactions: 'Transactions',
+    cashflow: 'Cash Flow Calendar'
 };
 
 const title = computed(() => sectionTitles[props.activeTab] ?? 'Dashboard');
 const subtitle = computed(() => props.activeTab === 'overview'
     ? `Here’s your financial overview for ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}.`
-    : 'Manage your financial workspace and keep your records up to date.');
+    : props.activeTab === 'cashflow'
+        ? 'See every income record and transaction across any date range.'
+        : props.activeTab === 'goals'
+            ? 'Turn account balances and deposits into clear, motivating milestones.'
+        : 'Manage your financial workspace and keep your records up to date.');
 </script>
 
 <template>

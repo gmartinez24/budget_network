@@ -4,9 +4,10 @@ import AppHeader from './components/AppHeader.vue';
 import MetricGrid from './components/MetricGrid.vue';
 import TabBar from './components/TabBar.vue';
 import AccountsView from './views/AccountsView.vue';
-import DeductionsView from './views/DeductionsView.vue';
+import CashFlowView from './views/CashFlowView.vue';
 import ImportView from './views/ImportView.vue';
 import IncomeView from './views/IncomeView.vue';
+import GoalsView from './views/GoalsView.vue';
 import OverviewView from './views/OverviewView.vue';
 import SavingsView from './views/SavingsView.vue';
 import TransactionsView from './views/TransactionsView.vue';
@@ -29,10 +30,11 @@ const { activeTab, status } = workspace;
                 <section v-show="activeTab === 'overview'"><OverviewView /></section>
                 <section v-show="activeTab === 'import'"><ImportView /></section>
                 <section v-show="activeTab === 'income'"><IncomeView /></section>
-                <section v-show="activeTab === 'deductions'"><DeductionsView /></section>
                 <section v-show="activeTab === 'savings'"><SavingsView /></section>
+                <section v-show="activeTab === 'goals'"><GoalsView /></section>
                 <section v-show="activeTab === 'accounts'"><AccountsView /></section>
                 <section v-show="activeTab === 'transactions'"><TransactionsView /></section>
+                <section v-show="activeTab === 'cashflow'"><CashFlowView /></section>
             </main>
         </div>
     </div>

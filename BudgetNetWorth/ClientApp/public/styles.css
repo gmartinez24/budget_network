@@ -14,6 +14,184 @@
     --shadow: 0 16px 40px rgba(23, 33, 43, 0.08);
 }
 
+/* Plaid connections */
+.plaid-panel {
+    margin-bottom: 18px;
+    overflow: hidden;
+}
+
+.plaid-heading,
+.plaid-title-row,
+.plaid-actions,
+.plaid-item {
+    display: flex;
+    align-items: center;
+}
+
+.plaid-heading {
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.plaid-title-row {
+    gap: 9px;
+}
+
+.plaid-environment,
+.plaid-source-pill {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    border-radius: 999px;
+    background: #e9f7f1;
+    color: #08795b;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    padding: 5px 8px;
+    text-transform: uppercase;
+}
+
+.plaid-source-pill {
+    margin-left: 7px;
+    padding: 4px 6px;
+    vertical-align: middle;
+}
+
+.plaid-type-pill {
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #4f46a5;
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    padding: 4px 7px;
+    text-transform: uppercase;
+}
+
+.plaid-actions {
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.plaid-setup-note,
+.plaid-limit-note {
+    border: 1px solid #e4e8f2;
+    border-radius: 10px;
+    background: #f8f9fd;
+    color: #667089;
+    font-size: 0.72rem;
+    margin-top: 14px;
+    padding: 11px 13px;
+}
+
+.plaid-setup-note {
+    display: grid;
+    gap: 3px;
+    border-color: #f2dda7;
+    background: #fffaf0;
+}
+
+.plaid-setup-note strong {
+    color: #8a6110;
+}
+
+.plaid-setup-note code {
+    color: #4139ca;
+    font-size: 0.68rem;
+}
+
+.plaid-item-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.plaid-item {
+    gap: 12px;
+    min-height: 58px;
+    border: 1px solid #e8ebf3;
+    border-radius: 11px;
+    padding: 9px 12px;
+}
+
+.plaid-item-mark {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #635bff, #23a585);
+    color: white;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.plaid-item-main {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+}
+
+.plaid-item-main strong {
+    color: #202b47;
+    font-size: 0.78rem;
+}
+
+.plaid-item-name {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.holdings-table-panel {
+    margin-top: 18px;
+}
+
+.holdings-table-panel small {
+    color: var(--muted);
+}
+
+.plaid-item-main span,
+.plaid-item-main small {
+    font-size: 0.64rem;
+}
+
+.plaid-item-main span {
+    color: #828ba0;
+}
+
+.plaid-empty {
+    margin-top: 14px;
+}
+
+@media (max-width: 720px) {
+    .plaid-heading {
+        align-items: stretch;
+        display: grid;
+    }
+
+    .plaid-actions button {
+        flex: 1;
+    }
+
+    .plaid-item {
+        align-items: start;
+        display: grid;
+        grid-template-columns: 36px minmax(0, 1fr) auto;
+    }
+
+    .plaid-item .text-button:last-child {
+        grid-column: 2 / -1;
+        justify-self: end;
+    }
+}
+
 * {
     box-sizing: border-box;
 }
@@ -1366,11 +1544,54 @@ button:active:not(:disabled) {
 .spending-icon { background: #fff0f4; color: #f04d78; }
 .income-icon { background: #eaf8ef; color: #16a765; }
 .savings-icon { background: #eff0ff; color: #5147ec; }
+.cash-icon { background: #e9f8f5; color: #15947f; }
 .networth-icon { background: #eef5ff; color: #377be8; }
 .accounts-icon { background: #fff6e7; color: #e49a19; }
 
 .metric-copy {
     min-width: 0;
+}
+
+.spending-metric {
+    position: relative;
+}
+
+.metric-toggle {
+    display: inline-flex;
+    width: fit-content;
+    gap: 2px;
+    margin-top: 6px;
+    border: 1px solid #e4e7ee;
+    border-radius: 5px;
+    background: transparent;
+    padding: 1px;
+}
+
+.metric-toggle button {
+    min-height: 18px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    padding: 0 4px;
+    color: #9aa1b1;
+    font-size: 0.52rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.metric-toggle button.active {
+    background: #f5f6f9;
+    box-shadow: none;
+    color: #68738d;
+}
+
+.spending-metric.tax-mode .spending-icon {
+    background: #fff6e7;
+    color: #dc9215;
+}
+
+.spending-metric.tax-mode .metric-toggle button.active {
+    color: #8c784d;
 }
 
 .metric span,
@@ -1587,6 +1808,12 @@ td {
     .category-panel { grid-column: auto; }
 }
 
+@media (max-width: 1350px) and (min-width: 861px) {
+    .metric-grid {
+        grid-template-columns: repeat(3, minmax(180px, 1fr));
+    }
+}
+
 @media (max-width: 860px) {
     .app-frame { grid-template-columns: 76px minmax(0, 1fr); }
     .tabbar { padding: 20px 11px 14px; }
@@ -1638,4 +1865,1039 @@ td {
     .doughnut-wrap { justify-self: center; }
     .segmented-control { width: 100%; }
     .segmented-control button { flex: 1 1 42px; }
+}
+
+/* Combined income and payroll entry */
+.income-workspace {
+    display: grid;
+    gap: 14px;
+}
+
+.income-form {
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+
+.income-primary-fields {
+    display: grid;
+    grid-template-columns: 0.8fr 1.5fr 1fr;
+    gap: 12px;
+}
+
+.payroll-form-section {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 15px;
+}
+
+.deduction-section {
+    background: #fffafb;
+}
+
+.savings-section {
+    background: #f8fcfa;
+}
+
+.payroll-section-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.payroll-section-heading h3 {
+    font-size: 0.82rem;
+}
+
+.payroll-section-heading p {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 0.68rem;
+}
+
+.payroll-section-heading > strong {
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.payroll-field-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(115px, 1fr));
+    gap: 10px;
+}
+
+.retirement-field {
+    max-width: 280px;
+}
+
+.payroll-submit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+}
+
+.payroll-calculation {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.payroll-calculation span,
+.payroll-calculation small,
+.payroll-calculation strong {
+    display: block;
+}
+
+.payroll-calculation small {
+    color: var(--muted);
+    font-size: 0.62rem;
+    font-weight: 700;
+}
+
+.payroll-calculation strong {
+    margin-top: 4px;
+    color: #34415d;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.payroll-calculation i {
+    color: #a1a9bb;
+    font-style: normal;
+}
+
+.payroll-calculation .estimated-deposit {
+    border-radius: 7px;
+    background: #eef8f2;
+    padding: 8px 10px;
+}
+
+.payroll-calculation .estimated-deposit strong {
+    color: var(--green);
+}
+
+.payroll-history-list {
+    display: grid;
+    gap: 8px;
+}
+
+.payroll-history-card {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    overflow: hidden;
+}
+
+.payroll-history-main {
+    display: grid;
+    grid-template-columns: 120px minmax(180px, 1fr) auto auto;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 14px;
+}
+
+.payroll-date {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.payroll-source strong,
+.payroll-source small {
+    display: block;
+}
+
+.payroll-source strong {
+    font-size: 0.78rem;
+}
+
+.payroll-source small {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 0.62rem;
+}
+
+.payroll-gross {
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.payroll-history-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-top: 1px solid var(--line);
+    background: #fafbfc;
+    padding: 10px 14px;
+}
+
+.payroll-history-details > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 999px;
+    background: #fff0f3;
+    padding: 5px 9px;
+}
+
+.payroll-history-details .payroll-saving-detail {
+    background: #e9f8f0;
+}
+
+.payroll-history-details small,
+.payroll-history-details strong {
+    font-size: 0.63rem;
+}
+
+.deduction-history-row {
+    grid-template-columns: 115px minmax(150px, 1fr) minmax(120px, 0.8fr) auto auto;
+}
+
+@media (max-width: 1120px) {
+    .payroll-field-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .payroll-submit-row { align-items: stretch; flex-direction: column; }
+}
+
+@media (max-width: 720px) {
+    .income-primary-fields,
+    .payroll-field-grid { grid-template-columns: 1fr; }
+    .retirement-field { max-width: none; }
+    .payroll-calculation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .payroll-calculation i { display: none; }
+    .payroll-history-main { grid-template-columns: 1fr auto; }
+    .payroll-source { grid-row: 1; }
+    .payroll-date { grid-row: 2; }
+    .deduction-history-row { grid-template-columns: 1fr auto; }
+}
+
+/* Cash flow calendar */
+.cashflow-page {
+    display: grid;
+    gap: 14px;
+}
+
+.cashflow-toolbar {
+    display: grid;
+    grid-template-columns: minmax(200px, 1fr) auto;
+    align-items: center;
+    gap: 14px 24px;
+}
+
+.cashflow-toolbar h2 {
+    font-size: 1rem;
+}
+
+.cashflow-toolbar p {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 0.74rem;
+}
+
+.cashflow-date-controls {
+    display: flex;
+    align-items: end;
+    gap: 8px;
+}
+
+.cashflow-date-controls label {
+    min-width: 148px;
+}
+
+.cashflow-date-controls input {
+    min-height: 38px;
+}
+
+.date-step-button {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #fff;
+    color: #4c5873;
+    font-size: 1.35rem;
+    cursor: pointer;
+}
+
+.date-step-button:hover,
+.cashflow-presets button:hover {
+    border-color: #c5cadd;
+    background: #f7f8fc;
+    color: var(--blue);
+}
+
+.cashflow-presets {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+
+.cashflow-presets button {
+    min-height: 31px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    padding: 0 11px;
+    color: #67728c;
+    font-size: 0.68rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.cashflow-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    align-items: start;
+    gap: 14px;
+}
+
+.cashflow-agenda {
+    min-height: 500px;
+}
+
+.cashflow-list-heading {
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 14px;
+}
+
+.entry-count {
+    border-radius: 999px;
+    background: #eef0ff;
+    padding: 6px 10px;
+    color: #5147d9;
+    font-size: 0.68rem;
+    font-weight: 800;
+}
+
+.cashflow-days {
+    display: grid;
+}
+
+.cashflow-day {
+    display: grid;
+    grid-template-columns: 54px 20px minmax(0, 1fr);
+    min-height: 86px;
+}
+
+.cashflow-date {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    padding-top: 13px;
+    text-transform: uppercase;
+}
+
+.cashflow-date span,
+.cashflow-date small {
+    color: #8791a8;
+    font-size: 0.59rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.cashflow-date strong {
+    margin: 1px 0;
+    color: var(--ink);
+    font-size: 1.02rem;
+}
+
+.cashflow-day-line {
+    position: relative;
+    display: flex;
+    justify-content: center;
+}
+
+.cashflow-day-line::before {
+    position: absolute;
+    inset: 0 auto;
+    width: 1px;
+    background: #dfe4ed;
+    content: '';
+}
+
+.cashflow-day-line i {
+    position: relative;
+    z-index: 1;
+    width: 8px;
+    height: 8px;
+    margin-top: 26px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #5e5aec;
+    box-shadow: 0 0 0 1px #5e5aec;
+}
+
+.cashflow-day-events {
+    border-bottom: 1px solid #edf0f4;
+    padding: 8px 0 8px 10px;
+}
+
+.cashflow-entry {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 62px;
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+.cashflow-entry + .cashflow-entry {
+    border-top: 1px solid #edf0f4;
+    border-radius: 0;
+}
+
+.cashflow-entry:hover {
+    background: #fafbfe;
+}
+
+.cashflow-entry-icon {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 9px;
+}
+
+.cashflow-entry-icon svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.cashflow-income .cashflow-entry-icon { background: #e7f8ef; color: #139c5b; }
+.cashflow-inflow .cashflow-entry-icon { background: #ecf8f4; color: #0f8f70; }
+.cashflow-expense .cashflow-entry-icon { background: #fff0f3; color: #e64c6b; }
+.cashflow-transfer .cashflow-entry-icon { background: #eff1ff; color: #574de0; }
+
+.cashflow-entry-copy {
+    min-width: 0;
+}
+
+.cashflow-entry-copy strong,
+.cashflow-entry-copy small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cashflow-entry-copy strong {
+    color: #25314d;
+    font-size: 0.78rem;
+}
+
+.cashflow-entry-copy small {
+    margin-top: 4px;
+    color: #8791a6;
+    font-size: 0.65rem;
+}
+
+.cashflow-amount {
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.cashflow-day-total {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 6px 10px 2px;
+    color: var(--muted);
+    font-size: 0.65rem;
+}
+
+.cashflow-empty {
+    min-height: 360px;
+}
+
+.cashflow-sidebar {
+    position: sticky;
+    top: 14px;
+    display: grid;
+    gap: 14px;
+}
+
+.cashflow-summary dl {
+    margin: 0;
+}
+
+.cashflow-summary dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-top: 1px solid #edf0f4;
+    padding: 13px 0;
+}
+
+.cashflow-summary dt {
+    color: #68738d;
+    font-size: 0.72rem;
+}
+
+.cashflow-summary dd {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.cashflow-summary .cashflow-net {
+    margin-top: 4px;
+    border: 0;
+    border-radius: 8px;
+    background: #f4f6fb;
+    padding: 13px;
+}
+
+.cashflow-net dt,
+.cashflow-net dd {
+    font-weight: 900;
+}
+
+.cashflow-legend ul {
+    display: grid;
+    gap: 13px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cashflow-legend li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.cashflow-legend li > i {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 auto;
+    margin-top: 3px;
+    border-radius: 50%;
+}
+
+.legend-income { background: #20b86b; }
+.legend-inflow { background: #14a582; }
+.legend-expense { background: #ef5a76; }
+.legend-transfer { background: #6559e8; }
+
+.cashflow-legend strong,
+.cashflow-legend small {
+    display: block;
+}
+
+.cashflow-legend strong {
+    color: #34415d;
+    font-size: 0.72rem;
+}
+
+.cashflow-legend small {
+    margin-top: 3px;
+    color: #8b94a8;
+    font-size: 0.63rem;
+    line-height: 1.35;
+}
+
+@media (max-width: 1000px) {
+    .cashflow-toolbar { grid-template-columns: 1fr; }
+    .cashflow-date-controls { justify-content: flex-start; }
+    .cashflow-presets { grid-column: auto; }
+    .cashflow-layout { grid-template-columns: 1fr; }
+    .cashflow-sidebar { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+    .cashflow-date-controls { display: grid; grid-template-columns: 38px 1fr 38px; }
+    .cashflow-date-controls label { min-width: 0; }
+    .cashflow-date-controls label:first-of-type { grid-column: 2; grid-row: 1; }
+    .cashflow-date-controls label:last-of-type { grid-column: 2; grid-row: 2; }
+    .cashflow-date-controls .date-step-button:first-child { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+    .cashflow-date-controls .date-step-button:last-child { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+    .cashflow-sidebar { grid-template-columns: 1fr; }
+    .cashflow-day { grid-template-columns: 45px 14px minmax(0, 1fr); }
+    .cashflow-entry { grid-template-columns: 30px minmax(0, 1fr); }
+    .cashflow-amount { grid-column: 2; }
+    .cashflow-entry-icon { width: 28px; height: 28px; }
+}
+
+/* Keep overview metrics in one row and ticker them when that row cannot fit. */
+.metric-ticker {
+    overflow: hidden;
+}
+
+.metric-track {
+    width: 100%;
+}
+
+.metric-group {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(145px, 1fr));
+    gap: 12px;
+}
+
+.metric-group[aria-hidden="true"] {
+    display: none;
+}
+
+@media (max-width: 1350px) {
+    .metric-track {
+        display: flex;
+        width: max-content;
+        gap: 12px;
+        animation: metric-ticker-scroll 28s linear infinite;
+        will-change: transform;
+    }
+
+    .metric-group,
+    .metric-group[aria-hidden="true"] {
+        display: grid;
+        grid-template-columns: repeat(5, 190px);
+        flex: 0 0 auto;
+    }
+
+    .metric-ticker:hover .metric-track,
+    .metric-ticker:focus-within .metric-track {
+        animation-play-state: paused;
+    }
+}
+
+@keyframes metric-ticker-scroll {
+    to {
+        transform: translateX(calc(-50% - 6px));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .metric-ticker {
+        overflow-x: auto;
+    }
+
+    .metric-track {
+        animation: none;
+    }
+
+    .metric-group[aria-hidden="true"] {
+        display: none;
+    }
+}
+
+/* Savings goals */
+.goals-page {
+    display: grid;
+    gap: 14px;
+}
+
+.goal-summary-grid {
+    display: grid;
+    grid-template-columns: 1.4fr repeat(2, 1fr);
+    gap: 12px;
+}
+
+.goal-summary-card {
+    min-height: 102px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    padding: 17px 18px;
+    box-shadow: var(--shadow);
+}
+
+.goal-summary-card span,
+.goal-summary-card small {
+    display: block;
+    color: #7d879d;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+.goal-summary-card strong {
+    display: block;
+    margin: 7px 0 5px;
+    color: #27334f;
+    font-size: 1.4rem;
+    letter-spacing: -0.035em;
+}
+
+.goal-summary-primary {
+    border-color: #dcd9ff;
+    background: linear-gradient(125deg, #4d46df, #6659ea);
+}
+
+.goal-summary-primary span,
+.goal-summary-primary small { color: #dedcff; }
+.goal-summary-primary strong { color: #fff; }
+
+.goal-create-panel {
+    padding: 18px;
+}
+
+.goal-form {
+    display: grid;
+    grid-template-columns: 1.3fr 0.8fr 0.8fr 1.4fr auto;
+    align-items: end;
+    gap: 12px;
+}
+
+.goal-form label > small,
+.goal-account-picker legend small {
+    color: #a0a8b9;
+    font-size: 0.6rem;
+    font-weight: 600;
+}
+
+.goal-account-picker {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    border: 1px solid #e3e7ef;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.goal-account-picker legend {
+    padding: 0 5px;
+    color: #68738d;
+    font-size: 0.68rem;
+    font-weight: 800;
+}
+
+.goal-account-picker > p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.68rem;
+}
+
+.goal-account-option {
+    display: flex;
+    min-width: 165px;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #e5e8ef;
+    border-radius: 7px;
+    background: #fafbfe;
+    padding: 7px 9px;
+    cursor: pointer;
+}
+
+.goal-account-option:has(input:checked) {
+    border-color: #bbb6ff;
+    background: #f2f1ff;
+}
+
+.goal-account-option input {
+    width: 15px;
+    height: 15px;
+    min-height: 0;
+    accent-color: #554be5;
+}
+
+.goal-account-option span,
+.goal-account-option strong,
+.goal-account-option small { display: block; }
+.goal-account-option strong { color: #34415d; font-size: 0.68rem; }
+.goal-account-option small { margin-top: 2px; color: #8b94a7; font-size: 0.58rem; }
+
+.goal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+}
+
+.goal-card {
+    overflow: hidden;
+    padding: 18px;
+}
+
+.goal-card.complete {
+    border-color: #bce7cf;
+}
+
+.goal-card-heading {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 11px;
+}
+
+.goal-symbol {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border-radius: 11px;
+    background: #efeeff;
+    color: #554be2;
+}
+
+.goal-symbol svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.goal-state {
+    color: #655ae6;
+    font-size: 0.57rem;
+    font-weight: 900;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.goal-card-heading h2 {
+    margin-top: 3px;
+    color: #26324d;
+    font-size: 0.95rem;
+}
+
+.goal-card-heading p {
+    margin-top: 4px;
+    color: #8992a6;
+    font-size: 0.63rem;
+}
+
+.goal-card-actions,
+.goal-history-actions {
+    display: flex;
+    gap: 7px;
+}
+
+.goal-amount-row {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.goal-amount-row > div {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.goal-amount-row strong {
+    color: #27334f;
+    font-size: 1.18rem;
+}
+
+.goal-amount-row span {
+    color: #939bae;
+    font-size: 0.65rem;
+}
+
+.goal-progress {
+    height: 9px;
+    margin-top: 9px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #edeef3;
+}
+
+.goal-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #5147dd, #7165ef);
+    transition: width 300ms ease;
+}
+
+.goal-card.complete .goal-progress span {
+    background: linear-gradient(90deg, #13975a, #2dbc78);
+}
+
+.goal-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 7px 12px;
+    margin-top: 8px;
+    color: #858ea2;
+    font-size: 0.6rem;
+    font-weight: 700;
+}
+
+.goal-notes {
+    margin-top: 12px;
+    border-left: 2px solid #d9d6ff;
+    padding-left: 9px;
+    color: #66718a;
+    font-size: 0.66rem;
+    line-height: 1.45;
+}
+
+.goal-milestone-strip {
+    display: flex;
+    gap: 5px;
+    margin-top: 16px;
+    overflow-x: auto;
+    padding: 2px;
+}
+
+.goal-milestone-strip > div {
+    position: relative;
+    min-width: 105px;
+    border-top: 2px solid #dfe2ea;
+    padding: 10px 4px 3px;
+}
+
+.goal-milestone-strip i {
+    position: absolute;
+    top: -5px;
+    left: 4px;
+    width: 8px;
+    height: 8px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #c8cdd8;
+    box-shadow: 0 0 0 1px #c8cdd8;
+}
+
+.goal-milestone-strip .reached { border-color: #5ac68e; }
+.goal-milestone-strip .reached i { background: #20aa68; box-shadow: 0 0 0 1px #20aa68; }
+.goal-milestone-strip span,
+.goal-milestone-strip small { display: block; white-space: nowrap; }
+.goal-milestone-strip span { color: #4f5a73; font-size: 0.61rem; font-weight: 800; }
+.goal-milestone-strip small { margin-top: 2px; color: #929aad; font-size: 0.56rem; }
+
+.goal-details-toggle {
+    width: 100%;
+    min-height: 32px;
+    margin-top: 14px;
+    border: 1px solid #e1e4ec;
+    border-radius: 7px;
+    background: #fafbfc;
+    color: #68738c;
+    font-size: 0.64rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.goal-details-toggle:hover { border-color: #c8c5f1; color: #5147d9; }
+
+.goal-details {
+    display: grid;
+    gap: 18px;
+    margin: 16px -18px -18px;
+    border-top: 1px solid #e9ebf1;
+    background: #fafbfc;
+    padding: 17px 18px;
+}
+
+.goal-details h3 {
+    margin-bottom: 9px;
+    color: #46516b;
+    font-size: 0.7rem;
+}
+
+.goal-contribution-form,
+.goal-milestone-form {
+    display: grid;
+    grid-template-columns: 0.85fr 0.8fr 1.3fr auto;
+    align-items: end;
+    gap: 8px;
+}
+
+.goal-milestone-form { grid-template-columns: 1.3fr 0.8fr auto; }
+.goal-contribution-form label,
+.goal-milestone-form label { font-size: 0.6rem; }
+.goal-contribution-form input,
+.goal-milestone-form input { min-height: 34px; }
+.goal-contribution-form button,
+.goal-milestone-form button { min-height: 34px; padding-inline: 10px; }
+
+.goal-history {
+    display: grid;
+    gap: 5px;
+    margin-top: 9px;
+}
+
+.goal-history > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-top: 1px solid #e9ebf0;
+    padding-top: 7px;
+}
+
+.goal-history strong,
+.goal-history small { display: block; }
+.goal-history strong { color: #4a566f; font-size: 0.66rem; }
+.goal-history small { margin-top: 2px; color: #929aac; font-size: 0.58rem; }
+
+.milestone-edit-form {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 0.7fr auto auto;
+    gap: 6px;
+}
+
+.milestone-edit-form input { min-height: 31px; }
+
+.goal-edit-form {
+    display: grid;
+    gap: 14px;
+}
+
+.goal-edit-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.goal-account-picker.compact { grid-column: auto; }
+
+.goal-empty {
+    display: grid;
+    min-height: 220px;
+    place-items: center;
+    align-content: center;
+    gap: 9px;
+    padding: 30px;
+    text-align: center;
+}
+
+.goal-empty h2 { font-size: 0.95rem; }
+.goal-empty p { max-width: 460px; color: var(--muted); font-size: 0.7rem; line-height: 1.5; }
+
+@media (max-width: 1450px) {
+    .goal-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .goal-form .primary-button { width: fit-content; }
+    .goal-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+    .goal-summary-grid,
+    .goal-form,
+    .goal-edit-fields { grid-template-columns: 1fr; }
+    .goal-summary-primary { grid-column: auto; }
+    .goal-account-picker { display: grid; }
+    .goal-account-option { min-width: 0; }
+    .goal-card-heading { grid-template-columns: 40px minmax(0, 1fr); }
+    .goal-card-actions { grid-column: 2; }
+    .goal-contribution-form,
+    .goal-milestone-form { grid-template-columns: 1fr; }
+    .milestone-edit-form { grid-template-columns: 1fr 1fr; }
 }

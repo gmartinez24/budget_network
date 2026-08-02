@@ -6,9 +6,12 @@ public sealed class DashboardOverview
     public decimal PreviousMonthSpending { get; set; }
     public decimal MonthIncome { get; set; }
     public decimal YearSpending { get; set; }
+    public decimal YearSpendingExcludingTaxes { get; set; }
+    public decimal YearTaxesPaid { get; set; }
     public decimal YearGrossIncome { get; set; }
     public decimal YearSavingsInvestments { get; set; }
     public decimal GrossSavingsRate { get; set; }
+    public decimal CashAvailable { get; set; }
     public decimal CurrentNetWorth { get; set; }
     public decimal NetWorthGrowth { get; set; }
     public IReadOnlyList<AccountOverview> Accounts { get; set; } = [];
@@ -29,6 +32,7 @@ public sealed class AccountOverview
     public string Type { get; set; } = string.Empty;
     public string Classification { get; set; } = string.Empty;
     public string Institution { get; set; } = string.Empty;
+    public string Source { get; set; } = string.Empty;
     public decimal CurrentBalance { get; set; }
     public decimal SignedBalance { get; set; }
     public int SnapshotCount { get; set; }

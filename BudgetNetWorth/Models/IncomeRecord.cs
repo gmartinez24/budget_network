@@ -18,3 +18,10 @@ public sealed class IncomeRecord
 
     public decimal NetIncome => GrossIncome;
 }
+
+public sealed class PayrollIncomeEntry
+{
+    public IncomeRecord Income { get; set; } = new();
+    public IReadOnlyList<PayrollDeductionRecord> Deductions { get; set; } = [];
+    public SavingsInvestmentRecord? RetirementSavings { get; set; }
+}
